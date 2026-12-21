@@ -1,0 +1,10 @@
+[
+ {"eventId":"a3","accountId":"demo-a","occurredAt":"2026-01-01T12:04:00Z","credits":4,"label":true},
+ {"eventId":"a1","accountId":"demo-a","occurredAt":"2026-01-01T12:01:00Z","credits":4,"label":false},
+ {"eventId":"a2","accountId":"demo-a","occurredAt":"2026-01-01T12:02:00Z","credits":4,"label":false},
+ {"eventId":"b1","accountId":"demo-b","occurredAt":"2026-01-01T12:01:00Z","credits":4,"label":false},
+ {"eventId":"b2","accountId":"demo-b","occurredAt":"2026-01-01T12:02:00Z","credits":4,"label":false},
+ {"eventId":"b3","accountId":"demo-b","occurredAt":"2026-01-01T12:03:00Z","credits":4,"label":false},
+ {"eventId":"c1","accountId":"demo-c","occurredAt":"2026-01-01T12:03:00Z","credits":5,"label":true},
+ {"eventId":"d1","accountId":"demo-d","occurredAt":"2026-01-01T12:03:00Z","credits":1,"label":false}
+]

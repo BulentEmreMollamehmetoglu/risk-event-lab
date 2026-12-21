@@ -1,0 +1,54 @@
+Verified 2026-12-21 — Java 21.0.13.1, Maven 3.9.11, Spring Boot 3.5.7.
+Initial acceptance baseline: unimplemented endpoint tests failed (8 assertions + 1 duplicate-result assertion error).
+[ERROR] Tests run: 9, Failures: 8, Errors: 1, Skipped: 0
+Backpressure test red: expected 503, before implementation received 201.
+java.lang.AssertionError: Response status expected:<503> but was:<201>
+H2 final:
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 6.081 s -- in dev.riskeventlab.RiskEventTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+Actual disposable PostgreSQL 17.12, pg JDBC driver connection verified:
+Added connection org.postgresql.jdbc.PgConnection@28369db0
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 4.306 s -- in dev.riskeventlab.RiskEventTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+Actual packaged HTTP demo, H2 file DB, restarted:
+POST events -> 201 {"eventId":"a3","duplicate":false}
+POST events -> 200 {"eventId":"a3","duplicate":true}
+POST worker/drain -> 200 {"processed":1,"pending":0}
+GET events/a3/score -> 200 {"eventId":"a3","accountId":"demo-a","occurredAt":"2026-01-01T12:04:00Z","windowCount":1,"windowCredits":4,"flagged":false,"revision":1,"reviewState":"CLEAR"}
+POST events -> 201 {"eventId":"a1","duplicate":false}
+POST events -> 201 {"eventId":"a2","duplicate":false}
+POST events -> 201 {"eventId":"b1","duplicate":false}
+POST events -> 201 {"eventId":"b2","duplicate":false}
+POST events -> 201 {"eventId":"b3","duplicate":false}
+POST events -> 201 {"eventId":"c1","duplicate":false}
+POST events -> 201 {"eventId":"d1","duplicate":false}
+POST worker/drain?simulateFailure=true -> 503 {"error":"Simulated worker outage; transaction rolled back, queue retained."}
+GET metrics -> 200 {"flagged":0,"reviews":0,"events":8,"scored":1,"needsReview":0,"pending":7}
+GET events/a3/score -> 200 {"eventId":"a3","accountId":"demo-a","occurredAt":"2026-01-01T12:04:00Z","windowCount":1,"windowCredits":4,"flagged":false,"revision":1,"reviewState":"CLEAR"}
+PROCESS RESTART — same temporary file database
+GET metrics -> 200 {"flagged":0,"pending":7,"needsReview":0,"scored":1,"events":8,"reviews":0}
+POST worker/drain -> 200 {"processed":7,"pending":0}
+GET events/a3/score -> 200 {"eventId":"a3","accountId":"demo-a","occurredAt":"2026-01-01T12:04:00Z","windowCount":3,"windowCredits":12,"flagged":true,"revision":2,"reviewState":"NEEDS_REVIEW"}
+GET events/a1/score -> 200 {"eventId":"a1","accountId":"demo-a","occurredAt":"2026-01-01T12:01:00Z","windowCount":1,"windowCredits":4,"flagged":false,"revision":1,"reviewState":"CLEAR"}
+GET events/a2/score -> 200 {"eventId":"a2","accountId":"demo-a","occurredAt":"2026-01-01T12:02:00Z","windowCount":2,"windowCredits":8,"flagged":false,"revision":1,"reviewState":"CLEAR"}
+GET events/b1/score -> 200 {"eventId":"b1","accountId":"demo-b","occurredAt":"2026-01-01T12:01:00Z","windowCount":1,"windowCredits":4,"flagged":false,"revision":1,"reviewState":"CLEAR"}
+GET events/b2/score -> 200 {"eventId":"b2","accountId":"demo-b","occurredAt":"2026-01-01T12:02:00Z","windowCount":2,"windowCredits":8,"flagged":false,"revision":1,"reviewState":"CLEAR"}
+GET events/b3/score -> 200 {"eventId":"b3","accountId":"demo-b","occurredAt":"2026-01-01T12:03:00Z","windowCount":3,"windowCredits":12,"flagged":true,"revision":1,"reviewState":"NEEDS_REVIEW"}
+GET events/c1/score -> 200 {"eventId":"c1","accountId":"demo-c","occurredAt":"2026-01-01T12:03:00Z","windowCount":1,"windowCredits":5,"flagged":false,"revision":1,"reviewState":"CLEAR"}
+GET events/d1/score -> 200 {"eventId":"d1","accountId":"demo-d","occurredAt":"2026-01-01T12:03:00Z","windowCount":1,"windowCredits":1,"flagged":false,"revision":1,"reviewState":"CLEAR"}
+SYNTHETIC EVALUATION {'TP': 1, 'FP': 1, 'FN': 1, 'TN': 5} precision=0.50 recall=0.50
+GET events/a3/score -> 200 {"eventId":"a3","accountId":"demo-a","occurredAt":"2026-01-01T12:04:00Z","windowCount":3,"windowCredits":12,"flagged":true,"revision":2,"reviewState":"NEEDS_REVIEW"}
+POST cases/a3/review -> 200 {"eventId":"a3","accountId":"demo-a","occurredAt":"2026-01-01T12:04:00Z","windowCount":3,"windowCredits":12,"flagged":true,"revision":2,"reviewState":"DISMISSED"}
+POST events -> 201 {"eventId":"a0","duplicate":false}
+POST worker/drain -> 200 {"processed":1,"pending":0}
+GET events/a3/score -> 200 {"eventId":"a3","accountId":"demo-a","occurredAt":"2026-01-01T12:04:00Z","windowCount":4,"windowCredits":13,"flagged":true,"revision":3,"reviewState":"NEEDS_REVIEW"}
+POST cases/a3/review -> 409 {"error":"Case changed or already reviewed. Reload current evidence."}
+POST cases/a3/review -> 200 {"eventId":"a3","accountId":"demo-a","occurredAt":"2026-01-01T12:04:00Z","windowCount":4,"windowCredits":13,"flagged":true,"revision":3,"reviewState":"CONFIRMED"}
+GET cases/a3/audit -> 200 [{"revision":2,"decision":"DISMISS","note":"Synthetic example: awaiting additional evidence.","decidedAt":"2026-12-21T19:35:12.629480Z"},{"revision":3,"decision":"CONFIRM","note":"Synthetic example: reviewed revised evidence.","decidedAt":"2026-12-21T19:35:12.709402Z"}]
+POST worker/drain -> 200 {"processed":0,"pending":0}
+PASS — idempotency, outage rollback, restart, late-event recomputation, measured fixture evaluation and review reopening
+Dashboard browser test:
+PASS browser: Chromium 390 and 1440 widths, seed 4, outage keeps queue, drain, analyst dismiss/audit, late-event reopen, no overflow or page errors
+Compose and GitHub Actions YAML parsed and structurally checked; Docker runtime and remote Actions execution not available locally. No GCP deployment.
