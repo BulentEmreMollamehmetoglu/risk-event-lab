@@ -1,0 +1,59 @@
+name: Java checks
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - run: mvn -B clean package
+      - run: python3 demo.py
+      - run: docker compose config --quiet
+      - run: docker compose up --build -d --wait
+      - name: PostgreSQL endpoint smoke test
+        run: |
+          curl --fail --retry 10 --retry-all-errors http://127.0.0.1:8089/api/health
+          curl --fail -H 'Content-Type: application/json' -d '{"eventId":"ci-1","accountId":"synthetic-ci","occurredAt":"2026-01-01T12:00:00Z","credits":1}' http://127.0.0.1:8089/api/events
+          curl --fail -X POST http://127.0.0.1:8089/api/worker/drain
+          curl --fail http://127.0.0.1:8089/api/events/ci-1/score
+      - run: docker compose down -v
+        if: always()
+  postgres-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: risklab_test
+          POSTGRES_USER: risklab
+          POSTGRES_PASSWORD: local-ci-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U risklab -d risklab_test"
+          --health-interval 3s
+          --health-timeout 3s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Run all integration tests against ephemeral PostgreSQL
+        run: >-
+          mvn -B test
+          -Drisk.test.datasource=jdbc:postgresql://127.0.0.1:5432/risklab_test
+          -Drisk.test.username=risklab
+          -Dspring.datasource.password=local-ci-only

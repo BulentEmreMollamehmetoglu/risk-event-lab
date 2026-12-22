@@ -1,0 +1,27 @@
+services:
+  database:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: risklab
+      POSTGRES_USER: risklab
+      POSTGRES_PASSWORD: local-demo-only
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U risklab -d risklab"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+  app:
+    build: .
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://database:5432/risklab
+      SPRING_DATASOURCE_USERNAME: risklab
+      SPRING_DATASOURCE_PASSWORD: local-demo-only
+    depends_on:
+      database:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8089:8089"
+volumes:
+  dbdata:
